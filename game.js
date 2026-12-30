@@ -25,34 +25,32 @@
   run.addEventListener("click", async () => {
     const region = byId("region").value;
     const room = byId("room").value.trim();
-    const token = byId("token").value.trim();
-    const code = byId("script").value;
+    const botCount = Number(byId("botCount").value);
     if (!/^[a-zA-Z0-9_-]{1,32}$/.test(room)) {
       show("Room name must use 1–32 letters, numbers, _ or -.", "error");
       return;
     }
-    if (!token) {
-      show("Enter the ADMIN_TOKEN configured in Cloudflare Worker secrets.", "error");
+    if (!Number.isInteger(botCount) || botCount < 0 || botCount > 50) {
+      show("Bot count must be a whole number from 0 to 50.", "error");
       return;
     }
     run.disabled = true;
     run.textContent = "APPLYING...";
-    show("Sending validated room script…");
+    show("Sending bot spawn setting…");
     try {
       const response = await fetch("/admin/" + region + "?room=" + encodeURIComponent(room), {
         method: "POST",
-        headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
-        body: JSON.stringify({ code })
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ botCount })
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || ("HTTP " + response.status));
-      show("SUCCESS — " + data.applied.length + " room setting(s) applied.\n" +
-        data.applied.map(item => item.key + " = " + JSON.stringify(item.value)).join("\n"), "ok");
+      show("SUCCESS — bot count set to " + data.botCount + ".", "ok");
     } catch (error) {
       show("FAILED — " + error.message, "error");
     } finally {
       run.disabled = false;
-      run.innerHTML = 'RUN SCRIPT <span>↗</span>';
+      run.innerHTML = 'SPAWN BOTS <span>↗</span>';
     }
   });
 
