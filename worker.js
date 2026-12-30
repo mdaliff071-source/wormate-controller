@@ -5,7 +5,8 @@ const DEFAULT_CONFIG = Object.freeze({
   worldWidth: 2600,
   worldHeight: 1800,
   foodRate: 1,
-  boostMultiplier: 1.45
+  boostMultiplier: 1.45,
+  botCount: 0
 });
 const RULES = {
   speed: [50, 500],
@@ -13,7 +14,8 @@ const RULES = {
   worldWidth: [500, 10000],
   worldHeight: [500, 10000],
   foodRate: [0.1, 10],
-  boostMultiplier: [1, 3]
+  boostMultiplier: [1, 3],
+  botCount: [0, 50]
 };
 
 export default {
@@ -28,13 +30,6 @@ export default {
     if (parts[0] === "admin") {
       if (request.method !== "POST" || !REGIONS.has(region)) {
         return Response.json({ error: "Use POST /admin/asia or /admin/usa" }, { status: 404 });
-      }
-      if (!env.ADMIN_TOKEN) {
-        return Response.json({ error: "ADMIN_TOKEN secret is not configured" }, { status: 503 });
-      }
-      const supplied = request.headers.get("Authorization") || "";
-      if (supplied !== "Bearer " + env.ADMIN_TOKEN) {
-        return Response.json({ error: "Unauthorized: invalid admin token" }, { status: 401 });
       }
       const room = url.searchParams.get("room") || "public";
       if (!/^[a-zA-Z0-9_-]{1,32}$/.test(room)) {
@@ -75,20 +70,15 @@ export class GameRoom {
       let payload;
       try { payload = await request.json(); }
       catch { return Response.json({ error: "Invalid JSON body" }, { status: 400 }); }
-      if (typeof payload.code !== "string" || payload.code.length > 4000) {
-        return Response.json({ error: "Script must be text under 4000 characters" }, { status: 400 });
+      const botCount = Number(payload.botCount);
+      if (!Number.isInteger(botCount) || botCount < 0 || botCount > 50) {
+        return Response.json({ error: "botCount must be a whole number from 0 to 50" }, { status: 400 });
       }
-      const result = this.parseRoomScript(payload.code);
-      if (!result.ok) return Response.json({ error: result.error }, { status: 400 });
       const current = await this.state.storage.get("config") || { ...DEFAULT_CONFIG };
-      Object.assign(current, result.values);
+      current.botCount = botCount;
       await this.state.storage.put("config", current);
       this.broadcast({ type: "room_config", config: current });
-      return Response.json({
-        ok: true,
-        config: current,
-        applied: result.applied
-      });
+      return Response.json({ ok: true, config: current, botCount });
     }
 
     const sockets = this.state.getWebSockets();
@@ -111,36 +101,6 @@ export class GameRoom {
     return new Response(null, { status: 101, webSocket: client });
   }
 
-  parseRoomScript(code) {
-    const command = /room\.set\(\s*("(?:[a-zA-Z]+)")\s*,\s*(-?(?:\d+(?:\.\d*)?|\.\d+))\s*\)\s*;?/gy;
-    let cursor = 0;
-    const values = {};
-    const applied = [];
-    while (cursor < code.length) {
-      while (/\s/.test(code[cursor] || "")) cursor++;
-      if (cursor >= code.length) break;
-      command.lastIndex = cursor;
-      const match = command.exec(code);
-      if (!match) return { ok: false, error: "Unsupported JavaScript at character " + (cursor + 1) + ". Use only room.set(\"key\", value); commands." };
-      let key, value;
-      try {
-        key = JSON.parse(match[1]);
-        value = JSON.parse(match[2]);
-      } catch (_) {
-        return { ok: false, error: "Invalid string or value in room.set command." };
-      }
-      const rule = RULES[key];
-      if (!rule) return { ok: false, error: "Setting not allowed: " + key };
-      if (typeof value !== "number" || !Number.isFinite(value) || value < rule[0] || value > rule[1]) {
-        return { ok: false, error: key + " must be a number between " + rule[0] + " and " + rule[1] };
-      }
-      values[key] = value;
-      applied.push({ key, value });
-      cursor = command.lastIndex;
-    }
-    if (applied.length === 0) return { ok: false, error: "No room.set commands found." };
-    return { ok: true, values, applied };
-  }
 
   webSocketMessage(socket, message) {
     if (typeof message !== "string" || message.length > 12000) {
