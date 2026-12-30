@@ -14,23 +14,17 @@
       <span id="connection" class="status">SERVER CHECKING</span>
     </header>
     <section class="panel">
-      <div class="panel-heading"><div><h2>JavaScript Console</h2><p>Write room commands and apply them live.</p></div><span class="live-dot"></span></div>
-      <label for="script">ROOM SCRIPT</label>
-      <textarea id="script" spellcheck="false" autocapitalize="off" autocomplete="off">room.set("speed", 220);
-room.set("maxPlayers", 30);
-room.set("worldWidth", 2600);
-room.set("worldHeight", 1800);</textarea>
-      <div class="hint">Allowed: speed, maxPlayers, worldWidth, worldHeight, foodRate, boostMultiplier</div>
+      <div class="panel-heading"><div><h2>Bot Spawner</h2><p>Set how many bots should be spawned in the selected room.</p></div><span class="live-dot"></span></div>
       <div class="grid">
         <label>REGION<select id="region"><option value="asia">Asia</option><option value="usa">USA</option></select></label>
         <label>ROOM<input id="room" value="public" maxlength="32" /></label>
       </div>
-      <label for="token">ADMIN TOKEN <span class="muted">(Cloudflare secret)</span></label>
-      <input id="token" type="password" placeholder="Enter ADMIN_TOKEN" autocomplete="off">
-      <button id="run">RUN SCRIPT <span>↗</span></button>
-      <pre id="output" role="status">Ready. Enter your admin token to apply room changes.</pre>
+      <label for="botCount">BOT COUNT <span class="muted">(0–50)</span></label>
+      <input id="botCount" type="number" min="0" max="50" step="1" value="10">
+      <button id="run">SPAWN BOTS <span>↗</span></button>
+      <pre id="output" role="status">Ready. Choose bot count and spawn.</pre>
     </section>
-    <footer>Room changes are broadcast to connected players. Arbitrary JavaScript execution is disabled.</footer>
+    <footer>Only the bot count can be changed here. No admin token is required.</footer>
   </main>
   <script src="./game.js"></script>
 </body>
