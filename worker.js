@@ -94,6 +94,7 @@ export class GameRoom {
       id: crypto.randomUUID(),
       name: "Worm",
       color: "#25df7b",
+      head: 0,
       joined: false,
       lastMessageAt: 0
     });
@@ -118,18 +119,19 @@ export class GameRoom {
     if (packet.type === "join") {
       meta.name = String(packet.name || "Worm").replace(/[^a-zA-Z0-9 _-]/g, "").slice(0, 16) || "Worm";
       meta.color = /^#[0-9a-fA-F]{6}$/.test(packet.color) ? packet.color : "#25df7b";
+      meta.head = Math.max(0, Math.min(4, Math.trunc(Number(packet.head) || 0)));
       meta.joined = true;
       socket.serializeAttachment(meta);
       const config = this.state.storage.get("config");
       const roster = this.state.getWebSockets().filter(peer => peer !== socket).map(peer => {
         const a = peer.deserializeAttachment() || {};
-        return { id: a.id, name: a.name, color: a.color };
+        return { id: a.id, name: a.name, color: a.color, head: a.head || 0 };
       }).filter(p => p.id && p.joined);
       socket.send(JSON.stringify({ type: "roster", players: roster }));
       Promise.resolve(config).then(value => {
         socket.send(JSON.stringify({ type: "room_config", config: value || { ...DEFAULT_CONFIG } }));
       });
-      this.broadcast({ type: "player_joined", player: { id: meta.id, name: meta.name, color: meta.color } }, socket);
+      this.broadcast({ type: "player_joined", player: { id: meta.id, name: meta.name, color: meta.color, head: meta.head || 0 } }, socket);
       return;
     }
     if (!meta.joined) return;
@@ -159,7 +161,7 @@ export class GameRoom {
       this.broadcast({
         type: "state",
         player: {
-          id: meta.id, name: meta.name, color: meta.color,
+          id: meta.id, name: meta.name, color: meta.color, head: meta.head || 0,
           x, y, angle, score: Math.max(0, Math.min(100000000, Number(p.score) || 0)),
           length: Math.max(1, Math.min(100000, Number(p.length) || 1)),
           body
