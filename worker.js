@@ -133,10 +133,20 @@ export class GameRoom {
       return;
     }
     if (!meta.joined) return;
-    if (packet.type === "death") {
-      meta.dead = true;
-      socket.serializeAttachment(meta);
-      this.broadcast({ type: "player_dead", id: meta.id }, socket);
+    if (packet.type === "death" || packet.type === "opponent_dead") {
+      const targetId = packet.type === "death" ? meta.id : String(packet.id || "");
+      if (!targetId || targetId.length > 64) return;
+      const foods = Array.isArray(packet.foods) ? packet.foods.slice(0, 30).map(v => ({
+        x: Number(v.x), y: Number(v.y)
+      })).filter(v => Number.isFinite(v.x) && Number.isFinite(v.y) && Math.abs(v.x) < 30000 && Math.abs(v.y) < 30000) : [];
+      if (packet.type === "death") {
+        meta.dead = true;
+        socket.serializeAttachment(meta);
+      }
+      this.broadcast({
+        type: "player_dead", id: targetId, foods,
+        color: /^#[0-9a-fA-F]{6}$/.test(packet.color) ? packet.color : meta.color
+      });
       return;
     }
     if (packet.type === "state") {
