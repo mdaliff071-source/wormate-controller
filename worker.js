@@ -133,6 +133,12 @@ export class GameRoom {
       return;
     }
     if (!meta.joined) return;
+    if (packet.type === "death") {
+      meta.dead = true;
+      socket.serializeAttachment(meta);
+      this.broadcast({ type: "player_dead", id: meta.id }, socket);
+      return;
+    }
     if (packet.type === "state") {
       const p = packet.player || {};
       const x = Number(p.x), y = Number(p.y), angle = Number(p.angle);
